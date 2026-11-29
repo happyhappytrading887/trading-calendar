@@ -25,7 +25,7 @@ def get_worksheet():
     creds_dict = dict(st.secrets["gcp_service_account"])
     creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
     client = gspread.authorize(creds)
-    sheet = client.open_by_key(st.secrets["SHEET_ID"]).worksheet(SHEET_NAME)
+    sheet = client.open_by_key(st.secrets["Trades"]).worksheet(SHEET_NAME)
     return sheet
 
 # 3. 데이터 로드 (60초 캐싱으로 API 호출 한도 방어)
