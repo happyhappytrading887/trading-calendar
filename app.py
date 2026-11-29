@@ -13,7 +13,7 @@ st.set_page_config(
 
 START_CAPITAL = 2_000_000    # 시작 시드 200만 원
 TARGET_CAPITAL = 20_000_000  # 목표 금액 2,000만 원
-SHEET_NAME = "trades"        # 구글 시트 하단 탭 이름
+SHEET_NAME = "Trades"        # 구글 시트 하단 탭 이름
 
 # 2. 구글 시트 API 연결 (캐싱으로 속도 최적화)
 @st.cache_resource
@@ -25,7 +25,7 @@ def get_worksheet():
     creds_dict = dict(st.secrets["gcp_service_account"])
     creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
     client = gspread.authorize(creds)
-    sheet = client.open_by_key(st.secrets["SHEET_ID"]).worksheet("Trades")
+    sheet = client.open_by_key(st.secrets["SHEET_ID"]).worksheet(SHEET_NAME)
     return sheet
 
 # 3. 데이터 로드 (60초 캐싱으로 API 호출 한도 방어)
