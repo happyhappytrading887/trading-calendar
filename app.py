@@ -242,10 +242,11 @@ if selected_date and not df.empty:
         st.query_params.clear()
         show_journal_dialog(selected_date, matched.iloc[0])
 
-# 지표 계산
+# 지표 계산 (초기 시드 제외, 순수 누적 수익금 기준 2,000만 원 목표)
 total_profit = df["profit"].sum() if not df.empty else 0
 current_balance = START_CAPITAL + total_profit
-progress_pct = min(max((current_balance / TARGET_CAPITAL) * 100, 0.0), 100.0)
+progress_pct = min(max((total_profit / TARGET_CAPITAL) * 100, 0.0), 100.0)
+remaining_profit = max(TARGET_CAPITAL - total_profit, 0)
 trade_days = df["date"].nunique() if not df.empty else 0
 win_days = len(df[df["profit"] > 0]) if not df.empty else 0
 loss_days = len(df[df["profit"] < 0]) if not df.empty else 0
@@ -285,9 +286,9 @@ st.markdown(
     f'    <div class="kpi-delta" style="color:#CBD5E1;">{win_days}승 {loss_days}패</div>'
     f'  </div>'
     f'  <div class="kpi-card">'
-    f'    <div class="kpi-label">목표까지 남은 금액</div>'
-    f'    <div class="kpi-value">{max(TARGET_CAPITAL - current_balance, 0):,.0f}원</div>'
-    f'    <div class="kpi-delta" style="color:#FBBF24;">목표 2,000만 원</div>'
+    f'    <div class="kpi-label">목표까지 남은 수익금</div>'
+    f'    <div class="kpi-value">{remaining_profit:,.0f}원</div>'
+    f'    <div class="kpi-delta" style="color:#FBBF24;">목표 순수익 2,000만 원</div>'
     f'  </div>'
     f'</div>',
     unsafe_allow_html=True
@@ -297,11 +298,11 @@ st.markdown(
 st.markdown(
     f'<div class="prog-wrap">'
     f'  <div class="prog-header">'
-    f'    <span>🎯 2,000만 원 챌린지 진행률</span>'
-    f'    <span style="color:#FBBF24;">{progress_pct:.1f}% 달성 ({current_balance:,.0f}원 / 20,000,000원)</span>'
+    f'    <span>🎯 순수익 2,000만 원 챌린지 진행률</span>'
+    f'    <span style="color:#FBBF24;">{progress_pct:.2f}% 달성 ({total_profit:,.0f}원 / 20,000,000원)</span>'
     f'  </div>'
     f'  <div class="prog-track">'
-    f'    <div class="prog-fill" style="width:{progress_pct:.1f}%;"></div>'
+    f'    <div class="prog-fill" style="width:{progress_pct:.2f}%;"></div>'
     f'  </div>'
     f'</div>',
     unsafe_allow_html=True
