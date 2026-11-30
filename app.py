@@ -7,12 +7,12 @@ from datetime import datetime, date
 
 # 1. 페이지 기본 설정
 st.set_page_config(
-    page_title="전직 1조 펀드매니저 출신의 텐베거 챌린지",
+    page_title="전직 1조 펀드매니저 출신의 10x 챌린지",
     layout="wide"
 )
 
 START_CAPITAL = 2_000_000    # 시작 시드 200만 원
-TARGET_CAPITAL = 20_000_000  # 목표 금액 2,000만 원
+TARGET_CAPITAL = 22_000_000  # 목표 금액 2,200만 원
 SHEET_NAME = "Trades"        # 구글 시트 하단 탭 이름
 
 # 2. 구글 시트 API 연결 (캐싱으로 속도 최적화)
@@ -162,7 +162,7 @@ if selected_date:
 # ==============================================================================
 else:
     st.title("📈 [200만 → 2,000만] 실전 데이트레이딩 수익 캘린더")
-    st.caption("전직 1조 원대 주식 펀드매니저 팀 출신 | 리딩X · 후원X · 순수 실전 기록")
+    st.caption("전직 1조 원대 주식 펀드매니저 | 바닥부터 올라가는 매매 기록")
 
     total_profit = df["profit"].sum() if not df.empty else 0
     current_balance = START_CAPITAL + total_profit
