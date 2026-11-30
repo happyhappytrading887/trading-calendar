@@ -12,7 +12,7 @@ st.set_page_config(
 )
 
 START_CAPITAL = 2_000_000    # 시작 시드 200만 원
-TARGET_CAPITAL = 22_000_000  # 목표 금액 2,200만 원
+TARGET_CAPITAL = 20_000_000  # 목표 금액 2,000만 원
 SHEET_NAME = "Trades"        # 구글 시트 하단 탭 이름
 
 # 2. 구글 시트 API 연결 (캐싱으로 속도 최적화)
@@ -161,7 +161,7 @@ if selected_date:
 # 뷰 분기 2: 메인 화면 (수익 캘린더 + KPI 대시보드)
 # ==============================================================================
 else:
-    st.title("📈 [200만 → 2,000만] 실전 데이트레이딩 수익 캘린더")
+    st.title("📈 [트레이딩은 200만원으로도 충분하다")
     st.caption("전직 1조 원대 주식 펀드매니저 | 바닥부터 올라가는 매매 기록")
 
     total_profit = df["profit"].sum() if not df.empty else 0
@@ -171,9 +171,11 @@ else:
     loss_days = len(df[df["profit"] < 0]) if not df.empty else 0
     win_rate = (win_days / (win_days + loss_days) * 100) if (win_days + loss_days) > 0 else 0
 
+    trade_days = df["date"].nunique() if not df.empty else 0
+
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("현재 계좌 잔고", f"{current_balance:,.0f}원", f"{total_profit:+,.0f}원")
-    col2.metric("목표 달성률 (2,000만 원)", f"{(current_balance / TARGET_CAPITAL) * 100:.1f}%")
+    col2.metric("누적 매매 횟수", f"{trade_days}회")
     col3.metric("누적 승률 (일 기준)", f"{win_rate:.1f}%", f"{win_days}승 {loss_days}패")
     col4.metric("남은 목표 금액", f"{max(TARGET_CAPITAL - current_balance, 0):,.0f}원")
 
