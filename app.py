@@ -10,8 +10,9 @@ st.set_page_config(page_title="200만 → 2,000만 실전 매매일지", layout=
 
 START_CAPITAL = 2000000    # 시작 시드 200만 원
 TARGET_CAPITAL = 20000000  # 목표 금액 2,000만 원
+COLUMNS = ["date", "profit", "ticker", "note", "journal"]
 
-# 구글 시트 연결 함수 (캐싱으로 속도 최적화)
+# 구글 시트 연결 함수
 @st.cache_resource
 def get_worksheet():
     scopes = [
@@ -21,7 +22,6 @@ def get_worksheet():
     creds_dict = dict(st.secrets["gcp_service_account"])
     creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
     client = gspread.authorize(creds)
-    # 첫 번째 시트(탭)를 자동으로 불러옵니다
     return client.open_by_key(st.secrets["SHEET_ID"]).sheet1
 
 # 데이터 불러오기
@@ -30,23 +30,30 @@ def load_data():
         ws = get_worksheet()
         records = ws.get_all_records()
         if not records:
-            return pd.DataFrame(columns=["date", "profit", "note"])
+            return pd.DataFrame(columns=COLUMNS)
         df = pd.DataFrame(records)
+        for col in COLUMNS:
+            if col not in df.columns:
+                df[col] = ""
         df["date"] = df["date"].astype(str)
         df["profit"] = pd.to_numeric(df["profit"], errors="coerce").fillna(0)
-        return df
+        df["ticker"] = df["ticker"].astype(str)
+        df["note"] = df["note"].astype(str)
+        df["journal"] = df["journal"].astype(str)
+        return df[COLUMNS]
     except Exception as e:
         st.error(f"구글 시트 연결 오류: {e}")
-        return pd.DataFrame(columns=["date", "profit", "note"])
+        return pd.DataFrame(columns=COLUMNS)
 
-# 데이터 저장하기 (구글 시트 덮어쓰기)
+# 데이터 저장하기 (구글 시트 영구 반영)
 def save_data(df):
     ws = get_worksheet()
     ws.clear()
-    data_to_upload = [["date", "profit", "note"]] + df[["date", "profit", "note"]].values.tolist()
+    upload_df = df[COLUMNS].fillna("")
+    data_to_upload = [COLUMNS] + upload_df.values.tolist()
     ws.update(data_to_upload)
 
-# 모바일용 만 원 단위 축약 포맷 함수 (예: 480000 -> +48만, -55000 -> -5.5만)
+# 모바일용 만 원 단위 축약 포맷 함수
 def format_mobile_profit(val):
     sign = "+" if val > 0 else ("-" if val < 0 else "")
     abs_val = abs(val)
@@ -54,17 +61,14 @@ def format_mobile_profit(val):
         return "0원"
     elif abs_val >= 10000:
         man = abs_val / 10000
-        if man.is_integer():
-            return f"{sign}{int(man):,}만"
-        else:
-            return f"{sign}{man:,.1f}만"
+        return f"{sign}{int(man):,}만" if man.is_integer() else f"{sign}{man:,.1f}만"
     else:
         return f"{sign}{int(abs_val):,}"
 
 df = load_data()
 
 # 상단 타이틀 & 핵심 지표
-st.title("📈 前여의도 펀드매니저의 데이트레이딩 일지 ")
+st.title("📈 아이윈의 트레이딩 일지")
 
 total_profit = df["profit"].sum() if not df.empty else 0
 current_balance = START_CAPITAL + total_profit
@@ -83,28 +87,49 @@ col4.metric("남은 목표 금액", f"{max(TARGET_CAPITAL - current_balance, 0):
 st.progress(progress)
 st.divider()
 
-# 사이드바: 관리자 전용 입력창
+# 사이드바: 관리자 전용 매매일지 작성 & 삭제
 with st.sidebar:
-    st.header("✍️ 당일 매매 기록 관리")
+    st.header("✍️ 매매일지 관리")
     admin_pw = st.text_input("관리자 비밀번호", type="password")
     
     if admin_pw == st.secrets.get("ADMIN_PASSWORD", "1234"):
-        st.subheader("1. 기록 추가 / 수정")
+        st.subheader("1. 일지 작성 / 수정")
         input_date = st.date_input("매매일", value=date.today())
-        input_profit = st.number_input("당일 실현손익 (원)", step=10000, format="%d")
-        input_note = st.text_input("핵심 매매 종목 / 한줄 복기", placeholder="예: 가온전선 5일선 돌파 (+14%)")
+        
+        # 선택한 날짜에 기존 기록이 있으면 자동으로 불러오기
+        date_str = input_date.strftime("%Y-%m-%d")
+        existing = df[df["date"] == date_str]
+        def_profit = int(existing["profit"].iloc[0]) if not existing.empty else 0
+        def_ticker = existing["ticker"].iloc[0] if not existing.empty else ""
+        def_note = existing["note"].iloc[0] if not existing.empty else ""
+        def_journal = existing["journal"].iloc[0] if not existing.empty else ""
+
+        input_profit = st.number_input("당일 실현손익 (원)", value=def_profit, step=10000, format="%d")
+        input_ticker = st.text_input("주요 매매 종목", value=def_ticker, placeholder="예: 가온전선, 알테오젠")
+        input_note = st.text_input("캘린더 한줄 요약", value=def_note, placeholder="예: 5일선 돌파 미수 풀배팅 (+14%)")
+        input_journal = st.text_area(
+            "상세 매매일지 (진입 근거 / 복기)",
+            value=def_journal,
+            height=180,
+            placeholder="1. 진입 자리 및 수급 근거:\n2. 청산 및 손절 기준:\n3. 오늘 매매 복기:"
+        )
         
         if st.button("구글 시트에 저장하기", use_container_width=True):
-            date_str = input_date.strftime("%Y-%m-%d")
             df = df[df["date"] != date_str]
-            new_row = pd.DataFrame([{"date": date_str, "profit": int(input_profit), "note": input_note}])
+            new_row = pd.DataFrame([{
+                "date": date_str,
+                "profit": int(input_profit),
+                "ticker": input_ticker,
+                "note": input_note,
+                "journal": input_journal
+            }])
             df = pd.concat([df, new_row], ignore_index=True).sort_values("date")
             save_data(df)
-            st.success(f"{date_str} 기록이 저장되었습니다!")
+            st.success(f"{date_str} 매매일지가 저장되었습니다!")
             st.rerun()
 
         st.divider()
-        st.subheader("2. 잘못 입력한 기록 삭제")
+        st.subheader("2. 기록 삭제")
         if not df.empty:
             del_date = st.selectbox("삭제할 날짜 선택", df["date"].tolist()[::-1])
             if st.button("선택한 날짜 기록 삭제", type="primary", use_container_width=True):
@@ -115,9 +140,9 @@ with st.sidebar:
         else:
             st.caption("삭제할 매매 기록이 없습니다.")
     else:
-        st.info("시청자 열람 모드입니다. (기록 수정은 관리자 전용)")
+        st.info("시청자 열람 모드입니다. (작성·수정은 관리자 전용)")
 
-# 메인 화면: 월별 캘린더
+# 메인 화면 상단: 월별 손익 캘린더
 c_year, c_month, _ = st.columns([1, 1, 4])
 sel_year = c_year.selectbox("연도", [2026, 2027], index=0)
 sel_month = c_month.selectbox("월", list(range(1, 13)), index=datetime.now().month - 1)
@@ -127,54 +152,32 @@ month_df = df[df["date"].str.startswith(month_prefix)] if not df.empty else pd.D
 month_profit = month_df["profit"].sum() if not month_df.empty else 0
 st.subheader(f"🗓️ {sel_year}년 {sel_month}월 손익 합계: {month_profit:+,.0f}원")
 
-# 캘린더 그리드 생성 (PC·모바일 반응형 HTML Grid)
 cal = calendar.monthcalendar(sel_year, sel_month)
 days_kr = ["월", "화", "수", "목", "금", "토", "일"]
 
 profit_map = dict(zip(df["date"], df["profit"])) if not df.empty else {}
 note_map = dict(zip(df["date"], df["note"])) if not df.empty else {}
 
-calendar_html = """
-<style>
-.cal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 6px;
-    width: 100%;
-}
-.cal-header {
-    text-align: center;
-    font-weight: bold;
-    padding: 6px 0;
-    font-size: 13px;
-    color: #ccc;
-}
-.cal-cell {
-    border-radius: 8px;
-    padding: 6px;
-    min-height: 85px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-}
-.cal-day { font-size: 12px; color: #bbb; }
-.cal-profit-pc { font-size: 14px; font-weight: bold; margin-top: 2px; display: block; }
-.cal-profit-mob { display: none; font-size: 11px; font-weight: bold; margin-top: 2px; letter-spacing: -0.5px; }
-.cal-note { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-
-/* 모바일 화면(가로 600px 이하) 전용 전환 */
-@media (max-width: 600px) {
-    .cal-grid { gap: 3px; }
-    .cal-cell { padding: 4px 2px; min-height: 58px; border-radius: 5px; }
-    .cal-day { font-size: 10px; }
-    .cal-profit-pc { display: none; }
-    .cal-profit-mob { display: block; }
-    .cal-note { display: none; }
-}
-</style>
-<div class="cal-grid">
-"""
+calendar_html = (
+    '<style>'
+    '.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }'
+    '.cal-header { text-align: center; font-weight: bold; padding: 6px 0; font-size: 13px; color: #ccc; }'
+    '.cal-cell { border-radius: 8px; padding: 6px; min-height: 85px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }'
+    '.cal-day { font-size: 12px; color: #bbb; }'
+    '.cal-profit-pc { font-size: 14px; font-weight: bold; margin-top: 2px; display: block; }'
+    '.cal-profit-mob { display: none; font-size: 11px; font-weight: bold; margin-top: 2px; letter-spacing: -0.5px; }'
+    '.cal-note { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }'
+    '@media (max-width: 600px) {'
+    '  .cal-grid { gap: 3px; }'
+    '  .cal-cell { padding: 4px 2px; min-height: 58px; border-radius: 5px; }'
+    '  .cal-day { font-size: 10px; }'
+    '  .cal-profit-pc { display: none; }'
+    '  .cal-profit-mob { display: block; }'
+    '  .cal-note { display: none; }'
+    '}'
+    '</style>'
+    '<div class="cal-grid">'
+)
 
 for day_name in days_kr:
     calendar_html += f'<div class="cal-header">{day_name}</div>'
@@ -210,5 +213,28 @@ for week in cal:
                     f'</div>'
                 )
 
-calendar_html += "</div>"
+calendar_html += '</div>'
 st.markdown(calendar_html, unsafe_allow_html=True)
+
+st.divider()
+
+# 메인 화면 하단: 날짜별 상세 매매일지 열람 영역 (시청자·관리자 공용)
+st.subheader(f"📖 {sel_year}년 {sel_month}월 상세 매매일지")
+
+if not month_df.empty:
+    # 최신 날짜가 맨 위로 오도록 정렬
+    sorted_month_df = month_df.sort_values("date", ascending=False)
+    for _, row in sorted_month_df.iterrows():
+        p_val = row["profit"]
+        sign = "+" if p_val > 0 else ""
+        badge = "🔴" if p_val > 0 else ("🔵" if p_val < 0 else "⚪")
+        ticker_str = f" | {row['ticker']}" if row["ticker"] else ""
+        note_str = f" — {row['note']}" if row["note"] else ""
+        
+        with st.expander(f"{badge} [{row['date']}] {sign}{p_val:,.0f}원{ticker_str}{note_str}"):
+            if row["journal"].strip():
+                st.write(row["journal"])
+            else:
+                st.caption("작성된 상세 복기 내용이 없습니다.")
+else:
+    st.caption("해당 월에 작성된 매매일지가 없습니다.")
