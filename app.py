@@ -189,26 +189,29 @@ ticker_map = dict(zip(df["date"], df["ticker"])) if not df.empty else {}
 
 calendar_html = (
     '<style>'
+    '.cal-wrapper { background-color: #0F172A; padding: 14px; border-radius: 12px; border: 1px solid #1E293B; }'
     '.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }'
-    '.cal-header { text-align: center; font-weight: bold; padding: 6px 0; font-size: 13px; color: #ccc; }'
-    '.cal-cell { border-radius: 8px; padding: 6px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }'
-    '.cal-day { font-size: 12px; color: #bbb; }'
-    '.cal-profit-pc { font-size: 14px; font-weight: bold; margin-top: 2px; display: block; }'
+    '.cal-header { text-align: center; font-weight: bold; padding: 6px 0; font-size: 13px; color: #E2E8F0; }'
+    '.cal-cell { border-radius: 8px; padding: 7px; min-height: 94px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }'
+    '.cal-day { font-size: 12px; font-weight: 600; color: #F8FAFC; }'
+    '.cal-day-empty { font-size: 12px; color: #94A3B8; }'
+    '.cal-profit-pc { font-size: 14px; font-weight: bold; margin-top: 3px; display: block; }'
     '.cal-profit-mob { display: none; font-size: 11px; font-weight: bold; margin-top: 2px; letter-spacing: -0.5px; }'
-    '.cal-note { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }'
-    '.cal-btn { display: inline-block; text-align: center; background: rgba(255,255,255,0.12); color: #fff !important; text-decoration: none !important; font-size: 11px; padding: 3px 0; border-radius: 4px; margin-top: 4px; border: 1px solid rgba(255,255,255,0.2); transition: 0.2s; }'
-    '.cal-btn:hover { background: rgba(255,255,255,0.25); }'
+    '.cal-note { font-size: 11px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }'
+    '.cal-btn { display: inline-block; text-align: center; background-color: #334155; color: #F8FAFC !important; text-decoration: none !important; font-size: 11px; font-weight: 600; padding: 4px 0; border-radius: 5px; margin-top: 5px; border: 1px solid #475569; transition: 0.2s; }'
+    '.cal-btn:hover { background-color: #475569; border-color: #94A3B8; }'
     '@media (max-width: 600px) {'
+    '  .cal-wrapper { padding: 8px 6px; border-radius: 8px; }'
     '  .cal-grid { gap: 3px; }'
     '  .cal-cell { padding: 4px 2px; min-height: 68px; border-radius: 5px; }'
-    '  .cal-day { font-size: 10px; }'
+    '  .cal-day, .cal-day-empty { font-size: 10px; }'
     '  .cal-profit-pc { display: none; }'
     '  .cal-profit-mob { display: block; }'
     '  .cal-note { display: none; }'
     '  .cal-btn { font-size: 9px; padding: 2px 0; margin-top: 3px; }'
     '}'
     '</style>'
-    '<div class="cal-grid">'
+    '<div class="cal-wrapper"><div class="cal-grid">'
 )
 
 for day_name in days_kr:
@@ -226,18 +229,27 @@ for week in cal:
                 j = journal_map.get(d_str, "").strip()
                 t = ticker_map.get(d_str, "").strip()
                 
-                bg_color = "rgba(255, 75, 75, 0.18)" if p > 0 else ("rgba(0, 123, 255, 0.18)" if p < 0 else "rgba(128,128,128,0.1)")
-                txt_color = "#ff4b4b" if p > 0 else ("#3b82f6" if p < 0 else "#aaaaaa")
+                if p > 0:
+                    bg_color = "#3B1219"
+                    border_color = "#FF4D4F"
+                    txt_color = "#FF6B6B"
+                elif p < 0:
+                    bg_color = "#102A4C"
+                    border_color = "#3B82F6"
+                    txt_color = "#60A5FA"
+                else:
+                    bg_color = "#1E293B"
+                    border_color = "#64748B"
+                    txt_color = "#E2E8F0"
+                    
                 sign = "+" if p > 0 else ""
-                
                 pc_text = f"{sign}{p:,.0f}원"
                 mob_text = format_mobile_profit(p)
                 
-                # 일지나 종목이 작성된 날짜에만 '일지 보기' 버튼 표시
                 btn_html = f'<a class="cal-btn" href="?view_date={d_str}" target="_self">일지 보기</a>' if (j or t or n) else ''
                 
                 calendar_html += (
-                    f'<div class="cal-cell" style="background:{bg_color}; border:1px solid {txt_color};">'
+                    f'<div class="cal-cell" style="background-color:{bg_color}; border:1px solid {border_color};">'
                     f'<div><div class="cal-day">{day}</div>'
                     f'<div class="cal-profit-pc" style="color:{txt_color};">{pc_text}</div>'
                     f'<div class="cal-profit-mob" style="color:{txt_color};">{mob_text}</div>'
@@ -247,10 +259,10 @@ for week in cal:
                 )
             else:
                 calendar_html += (
-                    f'<div class="cal-cell" style="background:rgba(255,255,255,0.03); border:1px solid #333;">'
-                    f'<div class="cal-day">{day}</div>'
+                    f'<div class="cal-cell" style="background-color:#1E293B; border:1px solid #334155;">'
+                    f'<div class="cal-day-empty">{day}</div>'
                     f'</div>'
                 )
 
-calendar_html += '</div>'
+calendar_html += '</div></div>'
 st.markdown(calendar_html, unsafe_allow_html=True)
