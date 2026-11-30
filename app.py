@@ -160,6 +160,13 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# 일반 시청자 접속 시 좌측 상단 사이드바 열기 버튼(>) 완전 숨김
+if st.query_params.get("mode") != "admin":
+    st.markdown(
+        "<style>[data-testid='collapsedControl'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }</style>",
+        unsafe_allow_html=True
+    )
+
 # 구글 시트 연결 함수
 @st.cache_resource
 def get_worksheet():
@@ -363,60 +370,61 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# 사이드바: 관리자 전용 매매일지 작성 & 삭제
-with st.sidebar:
-    st.header("✍️ 매매일지 관리")
-    admin_pw = st.text_input("관리자 비밀번호", type="password")
-    
-    if admin_pw == st.secrets.get("ADMIN_PASSWORD", "1234"):
-        st.subheader("1. 일지 작성 / 수정")
-        input_date = st.date_input("매매일", value=date.today())
+# 사이드바: ?mode=admin 으로 접속했을 때만 관리자 메뉴 활성화
+if st.query_params.get("mode") == "admin":
+    with st.sidebar:
+        st.header("✍️ 매매일지 관리")
+        admin_pw = st.text_input("관리자 비밀번호", type="password")
         
-        date_str = input_date.strftime("%Y-%m-%d")
-        existing = df[df["date"] == date_str]
-        def_profit = int(existing["profit"].iloc[0]) if not existing.empty else 0
-        def_ticker = existing["ticker"].iloc[0] if not existing.empty else ""
-        def_note = existing["note"].iloc[0] if not existing.empty else ""
-        def_journal = existing["journal"].iloc[0] if not existing.empty else ""
+        if admin_pw == st.secrets.get("ADMIN_PASSWORD", "1234"):
+            st.subheader("1. 일지 작성 / 수정")
+            input_date = st.date_input("매매일", value=date.today())
+            
+            date_str = input_date.strftime("%Y-%m-%d")
+            existing = df[df["date"] == date_str]
+            def_profit = int(existing["profit"].iloc[0]) if not existing.empty else 0
+            def_ticker = existing["ticker"].iloc[0] if not existing.empty else ""
+            def_note = existing["note"].iloc[0] if not existing.empty else ""
+            def_journal = existing["journal"].iloc[0] if not existing.empty else ""
 
-        input_profit = st.number_input("당일 실현손익 (원)", value=def_profit, step=10000, format="%d")
-        input_ticker = st.text_input("주요 매매 종목", value=def_ticker, placeholder="예: 가온전선, 알테오젠")
-        input_note = st.text_input("캘린더 한줄 요약", value=def_note, placeholder="예: 5일선 돌파 미수 풀배팅 (+14%)")
-        input_journal = st.text_area(
-            "상세 매매일지 (진입 근거 / 복기)",
-            value=def_journal,
-            height=180,
-            placeholder="1. 진입 자리 및 수급 근거:\n2. 청산 및 손절 기준:\n3. 오늘 매매 복기:"
-        )
-        
-        if st.button("구글 시트에 저장하기", use_container_width=True):
-            df = df[df["date"] != date_str]
-            new_row = pd.DataFrame([{
-                "date": date_str,
-                "profit": int(input_profit),
-                "ticker": input_ticker,
-                "note": input_note,
-                "journal": input_journal
-            }])
-            df = pd.concat([df, new_row], ignore_index=True).sort_values("date")
-            save_data(df)
-            st.success(f"{date_str} 매매일지가 저장되었습니다!")
-            st.rerun()
-
-        st.divider()
-        st.subheader("2. 기록 삭제")
-        if not df.empty:
-            del_date = st.selectbox("삭제할 날짜 선택", df["date"].tolist()[::-1])
-            if st.button("선택한 날짜 기록 삭제", type="primary", use_container_width=True):
-                df = df[df["date"] != del_date]
+            input_profit = st.number_input("당일 실현손익 (원)", value=def_profit, step=10000, format="%d")
+            input_ticker = st.text_input("주요 매매 종목", value=def_ticker, placeholder="예: 가온전선, 알테오젠")
+            input_note = st.text_input("캘린더 한줄 요약", value=def_note, placeholder="예: 5일선 돌파 미수 풀배팅 (+14%)")
+            input_journal = st.text_area(
+                "상세 매매일지 (진입 근거 / 복기)",
+                value=def_journal,
+                height=180,
+                placeholder="1. 진입 자리 및 수급 근거:\n2. 청산 및 손절 기준:\n3. 오늘 매매 복기:"
+            )
+            
+            if st.button("구글 시트에 저장하기", use_container_width=True):
+                df = df[df["date"] != date_str]
+                new_row = pd.DataFrame([{
+                    "date": date_str,
+                    "profit": int(input_profit),
+                    "ticker": input_ticker,
+                    "note": input_note,
+                    "journal": input_journal
+                }])
+                df = pd.concat([df, new_row], ignore_index=True).sort_values("date")
                 save_data(df)
-                st.warning(f"{del_date} 기록이 삭제되었습니다.")
+                st.success(f"{date_str} 매매일지가 저장되었습니다!")
                 st.rerun()
-        else:
-            st.caption("삭제할 매매 기록이 없습니다.")
-    else:
-        st.info("시청자 열람 모드입니다. (작성·수정은 관리자 전용)")
 
+            st.divider()
+            st.subheader("2. 기록 삭제")
+            if not df.empty:
+                del_date = st.selectbox("삭제할 날짜 선택", df["date"].tolist()[::-1])
+                if st.button("선택한 날짜 기록 삭제", type="primary", use_container_width=True):
+                    df = df[df["date"] != del_date]
+                    save_data(df)
+                    st.warning(f"{del_date} 기록이 삭제되었습니다.")
+                    st.rerun()
+            else:
+                st.caption("삭제할 매매 기록이 없습니다.")
+        else:
+            st.info("관리자 비밀번호를 입력하세요.")
+            
 # 4. 월별 선택 및 월간 손익 배너
 c_year, c_month, c_summary = st.columns([1, 1, 4])
 sel_year = c_year.selectbox("연도", [2026, 2027], index=0)
