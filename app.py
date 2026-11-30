@@ -182,20 +182,20 @@ for week in cal:
                 pc_text = f"{sign}{p:,.0f}원"
                 mob_text = format_mobile_profit(p)
                 
-                calendar_html += f"""
-                <div class="cal-cell" style="background:{bg_color}; border:1px solid {txt_color};">
-                    <div class="cal-day">{day}</div>
-                    <div class="cal-profit-pc" style="color:{txt_color};">{pc_text}</div>
-                    <div class="cal-profit-mob" style="color:{txt_color};">{mob_text}</div>
-                    <div class="cal-note">{n}</div>
-                </div>
-                """
+                calendar_html += (
+                    f'<div class="cal-cell" style="background:{bg_color}; border:1px solid {txt_color};">'
+                    f'<div class="cal-day">{day}</div>'
+                    f'<div class="cal-profit-pc" style="color:{txt_color};">{pc_text}</div>'
+                    f'<div class="cal-profit-mob" style="color:{txt_color};">{mob_text}</div>'
+                    f'<div class="cal-note">{n}</div>'
+                    f'</div>'
+                )
             else:
-                calendar_html += f"""
-                <div class="cal-cell" style="background:rgba(255,255,255,0.03); border:1px solid #333;">
-                    <div class="cal-day">{day}</div>
-                </div>
-                """
+                calendar_html += (
+                    f'<div class="cal-cell" style="background:rgba(255,255,255,0.03); border:1px solid #333;">'
+                    f'<div class="cal-day">{day}</div>'
+                    f'</div>'
+                )
 
 calendar_html += "</div>"
 st.markdown(calendar_html, unsafe_allow_html=True)
