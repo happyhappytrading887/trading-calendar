@@ -64,7 +64,7 @@ def format_mobile_profit(val):
 df = load_data()
 
 # 상단 타이틀 & 핵심 지표
-st.title("📈 [200만 → 2,000만] 실전 데이트레이딩 수익 캘린더")
+st.title("📈 前여의도 펀드매니저의 데이트레이딩 일지 ")
 
 total_profit = df["profit"].sum() if not df.empty else 0
 current_balance = START_CAPITAL + total_profit
@@ -85,13 +85,14 @@ st.divider()
 
 # 사이드바: 관리자 전용 입력창
 with st.sidebar:
-    st.header("✍️ 당일 매매 기록 추가")
+    st.header("✍️ 당일 매매 기록 관리")
     admin_pw = st.text_input("관리자 비밀번호", type="password")
     
     if admin_pw == st.secrets.get("ADMIN_PASSWORD", "1234"):
+        st.subheader("1. 기록 추가 / 수정")
         input_date = st.date_input("매매일", value=date.today())
         input_profit = st.number_input("당일 실현손익 (원)", step=10000, format="%d")
-        input_note = st.text_input("핵심 매매 종목 / 한줄 복기", placeholder="예: OO전자 5일선 돌파 (+14%)")
+        input_note = st.text_input("핵심 매매 종목 / 한줄 복기", placeholder="예: 가온전선 5일선 돌파 (+14%)")
         
         if st.button("구글 시트에 저장하기", use_container_width=True):
             date_str = input_date.strftime("%Y-%m-%d")
@@ -99,8 +100,20 @@ with st.sidebar:
             new_row = pd.DataFrame([{"date": date_str, "profit": int(input_profit), "note": input_note}])
             df = pd.concat([df, new_row], ignore_index=True).sort_values("date")
             save_data(df)
-            st.success(f"{date_str} 기록이 구글 시트에 영구 저장되었습니다!")
+            st.success(f"{date_str} 기록이 저장되었습니다!")
             st.rerun()
+
+        st.divider()
+        st.subheader("2. 잘못 입력한 기록 삭제")
+        if not df.empty:
+            del_date = st.selectbox("삭제할 날짜 선택", df["date"].tolist()[::-1])
+            if st.button("선택한 날짜 기록 삭제", type="primary", use_container_width=True):
+                df = df[df["date"] != del_date]
+                save_data(df)
+                st.warning(f"{del_date} 기록이 삭제되었습니다.")
+                st.rerun()
+        else:
+            st.caption("삭제할 매매 기록이 없습니다.")
     else:
         st.info("시청자 열람 모드입니다. (기록 수정은 관리자 전용)")
 
