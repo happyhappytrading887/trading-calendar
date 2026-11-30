@@ -317,7 +317,7 @@ st.markdown(
     f'<div class="hero-box">'
     f'  <div>'
     f'    <div class="hero-badge">REAL-TIME TRADING LOG</div>'
-    f'    <h1 class="hero-title">미수와 함께라면, 200만원 실전 데이트레이딩</h1>'
+    f'    <h1 class="hero-title">前여의도 펀드매니저의 퇴사후 전업생활</h1>'
     f'    <div class="hero-sub">아이윈 데이트레이딩 일지</div>'
     f'  </div>'
     f'  <div style="background:#0B1120; border:1px solid #1E293B; border-radius:10px; padding:10px 16px; text-align:right; min-width:130px;">'
