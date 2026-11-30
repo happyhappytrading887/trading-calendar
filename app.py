@@ -6,11 +6,159 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 # 페이지 기본 설정
-st.set_page_config(page_title="200만 → 2,000만 실전 매매일지", layout="wide")
+st.set_page_config(
+    page_title="200만 → 2,000만 실전 매매일지",
+    page_icon="📈",
+    layout="wide",
+    initial_sidebar_state="collapsed"  # 시청자 접속 시 깔끔한 전체화면 유지
+)
 
 START_CAPITAL = 2000000    # 시작 시드 200만 원
 TARGET_CAPITAL = 20000000  # 목표 금액 2,000만 원
 COLUMNS = ["date", "profit", "ticker", "note", "journal"]
+
+# 전역 다크 트레이딩 터미널 CSS 주입 (라이트/다크 모드 무관하게 전체 디자인 통일)
+st.markdown("""
+<style>
+    /* 전체 앱 배경 및 기본 텍스트 색상 강제 통일 */
+    .stApp {
+        background-color: #0B1120 !important;
+        color: #F8FAFC !important;
+    }
+    /* 상단 기본 Streamlit 헤더 투명화 */
+    header[data-testid="stHeader"] {
+        background-color: rgba(11, 17, 32, 0.85) !important;
+    }
+    /* 사이드바 다크 테마 통일 */
+    section[data-testid="stSidebar"] {
+        background-color: #0F172A !important;
+        border-right: 1px solid #1E293B !important;
+    }
+    section[data-testid="stSidebar"] * {
+        color: #E2E8F0 !important;
+    }
+    section[data-testid="stSidebar"] input,
+    section[data-testid="stSidebar"] textarea,
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div {
+        background-color: #1E293B !important;
+        border-color: #334155 !important;
+        color: #F8FAFC !important;
+    }
+    /* 메인 화면 셀렉트박스(연도/월) 다크 스타일링 */
+    div[data-baseweb="select"] > div {
+        background-color: #111827 !important;
+        border: 1px solid #1E293B !important;
+        color: #F8FAFC !important;
+        border-radius: 8px !important;
+    }
+    div[data-baseweb="select"] span {
+        color: #F8FAFC !important;
+    }
+    /* 상단 타이틀 배너 */
+    .hero-box {
+        background: linear-gradient(135deg, #111827 0%, #0F172A 100%);
+        border: 1px solid #1E293B;
+        border-radius: 14px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .hero-badge {
+        display: inline-block;
+        background: rgba(239, 68, 68, 0.15);
+        color: #F87171;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 999px;
+        letter-spacing: 0.5px;
+        margin-bottom: 6px;
+    }
+    .hero-title {
+        font-size: 24px;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin: 0;
+        letter-spacing: -0.5px;
+    }
+    .hero-sub {
+        font-size: 13px;
+        color: #94A3B8;
+        margin-top: 4px;
+    }
+    /* 커스텀 KPI 4종 카드 그리드 */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .kpi-card {
+        background-color: #111827;
+        border: 1px solid #1E293B;
+        border-radius: 12px;
+        padding: 16px 18px;
+    }
+    .kpi-label {
+        font-size: 12px;
+        color: #94A3B8;
+        font-weight: 600;
+        margin-bottom: 6px;
+    }
+    .kpi-value {
+        font-size: 22px;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.5px;
+    }
+    .kpi-delta {
+        font-size: 12px;
+        font-weight: 700;
+        margin-top: 4px;
+    }
+    /* 목표 달성률 게이지 바 */
+    .prog-wrap {
+        background-color: #111827;
+        border: 1px solid #1E293B;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 22px;
+    }
+    .prog-header {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #CBD5E1;
+        font-weight: 600;
+        margin-bottom: 8px;
+    }
+    .prog-track {
+        width: 100%;
+        height: 10px;
+        background-color: #1E293B;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .prog-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #EF4444 0%, #F59E0B 100%);
+        border-radius: 999px;
+        transition: width 0.4s ease;
+    }
+    /* 모바일 반응형 조정 */
+    @media (max-width: 768px) {
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .kpi-card { padding: 12px 14px; }
+        .kpi-value { font-size: 18px; }
+        .hero-title { font-size: 19px; }
+    }
+</style>
+""", unsafe_allow_html=True)
 
 # 구글 시트 연결 함수
 @st.cache_resource
@@ -45,7 +193,7 @@ def load_data():
         st.error(f"구글 시트 연결 오류: {e}")
         return pd.DataFrame(columns=COLUMNS)
 
-# 데이터 저장하기 (구글 시트 영구 반영)
+# 데이터 저장하기
 def save_data(df):
     ws = get_worksheet()
     ws.clear()
@@ -70,7 +218,7 @@ def format_mobile_profit(val):
 def show_journal_dialog(d_str, row_data):
     p_val = row_data["profit"]
     sign = "+" if p_val > 0 else ""
-    color = "#ff4b4b" if p_val > 0 else ("#3b82f6" if p_val < 0 else "#aaaaaa")
+    color = "#FF4D4F" if p_val > 0 else ("#3B82F6" if p_val < 0 else "#94A3B8")
     
     st.markdown(f"### 📅 {d_str}")
     st.markdown(f"**당일 손익:** <span style='color:{color}; font-size:18px; font-weight:bold;'>{sign}{p_val:,.0f}원</span>", unsafe_allow_html=True)
@@ -91,29 +239,73 @@ selected_date = st.query_params.get("view_date", None)
 if selected_date and not df.empty:
     matched = df[df["date"] == selected_date]
     if not matched.empty:
-        # 파라미터 초기화 후 팝업 실행
         st.query_params.clear()
         show_journal_dialog(selected_date, matched.iloc[0])
 
-# 상단 타이틀 & 핵심 지표
-st.title("📈 [200만 → 2,000만] 실전 데이트레이딩 매매일지")
-
+# 지표 계산
 total_profit = df["profit"].sum() if not df.empty else 0
 current_balance = START_CAPITAL + total_profit
-progress = min(max((current_balance - START_CAPITAL) / (TARGET_CAPITAL - START_CAPITAL), 0.0), 1.0)
+progress_pct = min(max((current_balance / TARGET_CAPITAL) * 100, 0.0), 100.0)
 trade_days = df["date"].nunique() if not df.empty else 0
 win_days = len(df[df["profit"] > 0]) if not df.empty else 0
 loss_days = len(df[df["profit"] < 0]) if not df.empty else 0
 win_rate = (win_days / (win_days + loss_days) * 100) if (win_days + loss_days) > 0 else 0
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("현재 계좌 잔고", f"{current_balance:,.0f}원", f"{total_profit:+,.0f}원")
-col2.metric("누적 매매 횟수", f"{trade_days}회")
-col3.metric("누적 승률 (일 기준)", f"{win_rate:.1f}%", f"{win_days}승 {loss_days}패")
-col4.metric("남은 목표 금액", f"{max(TARGET_CAPITAL - current_balance, 0):,.0f}원")
+profit_color = "#FF6B6B" if total_profit > 0 else ("#60A5FA" if total_profit < 0 else "#94A3B8")
+profit_sign = "+" if total_profit > 0 else ""
 
-st.progress(progress)
-st.divider()
+# 1. 상단 통일 헤더 배너
+st.markdown(
+    '<div class="hero-box">'
+    '<div>'
+    '<div class="hero-badge">REAL-TIME TRADING LOG</div>'
+    '<h1 class="hero-title">200만 → 2,000만 실전 데이트레이딩 일지</h1>'
+    '<div class="hero-sub">통계와 수급 기반 단기 매매 기록 · 모든 손익과 복기를 투명하게 공개합니다</div>'
+    '</div>'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+# 2. 커스텀 KPI 4종 카드
+st.markdown(
+    f'<div class="kpi-grid">'
+    f'  <div class="kpi-card">'
+    f'    <div class="kpi-label">현재 계좌 잔고</div>'
+    f'    <div class="kpi-value">{current_balance:,.0f}원</div>'
+    f'    <div class="kpi-delta" style="color:{profit_color};">{profit_sign}{total_profit:,.0f}원 (누적손익)</div>'
+    f'  </div>'
+    f'  <div class="kpi-card">'
+    f'    <div class="kpi-label">누적 매매 횟수</div>'
+    f'    <div class="kpi-value">{trade_days}회</div>'
+    f'    <div class="kpi-delta" style="color:#94A3B8;">실전 거래일 기준</div>'
+    f'  </div>'
+    f'  <div class="kpi-card">'
+    f'    <div class="kpi-label">누적 승률 (일 기준)</div>'
+    f'    <div class="kpi-value">{win_rate:.1f}%</div>'
+    f'    <div class="kpi-delta" style="color:#CBD5E1;">{win_days}승 {loss_days}패</div>'
+    f'  </div>'
+    f'  <div class="kpi-card">'
+    f'    <div class="kpi-label">목표까지 남은 금액</div>'
+    f'    <div class="kpi-value">{max(TARGET_CAPITAL - current_balance, 0):,.0f}원</div>'
+    f'    <div class="kpi-delta" style="color:#FBBF24;">목표 2,000만 원</div>'
+    f'  </div>'
+    f'</div>',
+    unsafe_allow_html=True
+)
+
+# 3. 커스텀 목표 달성 게이지
+st.markdown(
+    f'<div class="prog-wrap">'
+    f'  <div class="prog-header">'
+    f'    <span>🎯 2,000만 원 챌린지 진행률</span>'
+    f'    <span style="color:#FBBF24;">{progress_pct:.1f}% 달성 ({current_balance:,.0f}원 / 20,000,000원)</span>'
+    f'  </div>'
+    f'  <div class="prog-track">'
+    f'    <div class="prog-fill" style="width:{progress_pct:.1f}%;"></div>'
+    f'  </div>'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
 # 사이드바: 관리자 전용 매매일지 작성 & 삭제
 with st.sidebar:
@@ -169,16 +361,26 @@ with st.sidebar:
     else:
         st.info("시청자 열람 모드입니다. (작성·수정은 관리자 전용)")
 
-# 메인 화면: 월별 손익 캘린더
-c_year, c_month, _ = st.columns([1, 1, 4])
+# 4. 월별 선택 및 월간 손익 배너
+c_year, c_month, c_summary = st.columns([1, 1, 4])
 sel_year = c_year.selectbox("연도", [2026, 2027], index=0)
 sel_month = c_month.selectbox("월", list(range(1, 13)), index=datetime.now().month - 1)
 
 month_prefix = f"{sel_year}-{sel_month:02d}"
 month_df = df[df["date"].str.startswith(month_prefix)] if not df.empty else pd.DataFrame()
 month_profit = month_df["profit"].sum() if not month_df.empty else 0
-st.subheader(f"🗓️ {sel_year}년 {sel_month}월 손익 합계: {month_profit:+,.0f}원")
+m_color = "#FF6B6B" if month_profit > 0 else ("#60A5FA" if month_profit < 0 else "#94A3B8")
+m_sign = "+" if month_profit > 0 else ""
 
+c_summary.markdown(
+    f'<div style="background:#111827; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-top:26px; display:flex; justify-content:space-between; align-items:center;">'
+    f'<span style="font-size:14px; font-weight:700; color:#E2E8F0;">🗓️ {sel_year}년 {sel_month}월 손익 합계</span>'
+    f'<span style="font-size:17px; font-weight:800; color:{m_color};">{m_sign}{month_profit:,.0f}원</span>'
+    f'</div>',
+    unsafe_allow_html=True
+)
+
+# 5. 통일된 다크 트레이딩 캘린더
 cal = calendar.monthcalendar(sel_year, sel_month)
 days_kr = ["월", "화", "수", "목", "금", "토", "일"]
 
@@ -189,21 +391,21 @@ ticker_map = dict(zip(df["date"], df["ticker"])) if not df.empty else {}
 
 calendar_html = (
     '<style>'
-    '.cal-wrapper { background-color: #0F172A; padding: 14px; border-radius: 12px; border: 1px solid #1E293B; }'
-    '.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }'
-    '.cal-header { text-align: center; font-weight: bold; padding: 6px 0; font-size: 13px; color: #E2E8F0; }'
-    '.cal-cell { border-radius: 8px; padding: 7px; min-height: 94px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }'
-    '.cal-day { font-size: 12px; font-weight: 600; color: #F8FAFC; }'
-    '.cal-day-empty { font-size: 12px; color: #94A3B8; }'
-    '.cal-profit-pc { font-size: 14px; font-weight: bold; margin-top: 3px; display: block; }'
-    '.cal-profit-mob { display: none; font-size: 11px; font-weight: bold; margin-top: 2px; letter-spacing: -0.5px; }'
+    '.cal-wrapper { background-color: #111827; padding: 16px; border-radius: 14px; border: 1px solid #1E293B; margin-top: 8px; }'
+    '.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; width: 100%; }'
+    '.cal-header { text-align: center; font-weight: 700; padding: 6px 0; font-size: 13px; color: #94A3B8; }'
+    '.cal-cell { border-radius: 10px; padding: 8px; min-height: 98px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }'
+    '.cal-day { font-size: 12px; font-weight: 700; color: #F8FAFC; }'
+    '.cal-day-empty { font-size: 12px; color: #64748B; }'
+    '.cal-profit-pc { font-size: 15px; font-weight: 800; margin-top: 4px; display: block; letter-spacing: -0.3px; }'
+    '.cal-profit-mob { display: none; font-size: 11px; font-weight: 800; margin-top: 2px; letter-spacing: -0.5px; }'
     '.cal-note { font-size: 11px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }'
-    '.cal-btn { display: inline-block; text-align: center; background-color: #334155; color: #F8FAFC !important; text-decoration: none !important; font-size: 11px; font-weight: 600; padding: 4px 0; border-radius: 5px; margin-top: 5px; border: 1px solid #475569; transition: 0.2s; }'
-    '.cal-btn:hover { background-color: #475569; border-color: #94A3B8; }'
+    '.cal-btn { display: inline-block; text-align: center; background-color: rgba(255,255,255,0.1); color: #F8FAFC !important; text-decoration: none !important; font-size: 11px; font-weight: 600; padding: 4px 0; border-radius: 6px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.18); transition: 0.2s; }'
+    '.cal-btn:hover { background-color: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.4); }'
     '@media (max-width: 600px) {'
-    '  .cal-wrapper { padding: 8px 6px; border-radius: 8px; }'
+    '  .cal-wrapper { padding: 8px 6px; border-radius: 10px; }'
     '  .cal-grid { gap: 3px; }'
-    '  .cal-cell { padding: 4px 2px; min-height: 68px; border-radius: 5px; }'
+    '  .cal-cell { padding: 4px 2px; min-height: 68px; border-radius: 6px; }'
     '  .cal-day, .cal-day-empty { font-size: 10px; }'
     '  .cal-profit-pc { display: none; }'
     '  .cal-profit-mob { display: block; }'
@@ -230,16 +432,16 @@ for week in cal:
                 t = ticker_map.get(d_str, "").strip()
                 
                 if p > 0:
-                    bg_color = "#3B1219"
-                    border_color = "#FF4D4F"
-                    txt_color = "#FF6B6B"
+                    bg_color = "rgba(239, 68, 68, 0.16)"
+                    border_color = "#EF4444"
+                    txt_color = "#F87171"
                 elif p < 0:
-                    bg_color = "#102A4C"
+                    bg_color = "rgba(59, 130, 246, 0.16)"
                     border_color = "#3B82F6"
                     txt_color = "#60A5FA"
                 else:
                     bg_color = "#1E293B"
-                    border_color = "#64748B"
+                    border_color = "#475569"
                     txt_color = "#E2E8F0"
                     
                 sign = "+" if p > 0 else ""
@@ -259,7 +461,7 @@ for week in cal:
                 )
             else:
                 calendar_html += (
-                    f'<div class="cal-cell" style="background-color:#1E293B; border:1px solid #334155;">'
+                    f'<div class="cal-cell" style="background-color:#0F172A; border:1px solid #1E293B;">'
                     f'<div class="cal-day-empty">{day}</div>'
                     f'</div>'
                 )
