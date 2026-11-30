@@ -201,6 +201,43 @@ def save_data(df):
     data_to_upload = [COLUMNS] + upload_df.values.tolist()
     ws.update(data_to_upload)
 
+# 오늘 방문자 수 기록 및 불러오기 (두 번째 'visitors' 탭 사용)
+def track_and_get_visitors():
+    today_str = date.today().strftime("%Y-%m-%d")
+    try:
+        scopes = [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive"
+        ]
+        creds_dict = dict(st.secrets["gcp_service_account"])
+        creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
+        client = gspread.authorize(creds)
+        v_ws = client.open_by_key(st.secrets["SHEET_ID"]).worksheet("visitors")
+        
+        records = v_ws.get_all_records()
+        v_df = pd.DataFrame(records) if records else pd.DataFrame(columns=["date", "count"])
+        if not v_df.empty:
+            v_df["date"] = v_df["date"].astype(str)
+            v_df["count"] = pd.to_numeric(v_df["count"], errors="coerce").fillna(0).astype(int)
+
+        # 같은 세션(브라우저 탭) 내 새로고침 중복 카운트 방지
+        if st.session_state.get("counted_date") != today_str:
+            if today_str in v_df["date"].values:
+                v_df.loc[v_df["date"] == today_str, "count"] += 1
+            else:
+                new_v = pd.DataFrame([{"date": today_str, "count": 1}])
+                v_df = pd.concat([v_df, new_v], ignore_index=True)
+            
+            v_ws.clear()
+            v_ws.update([["date", "count"]] + v_df[["date", "count"]].values.tolist())
+            st.session_state["counted_date"] = today_str
+
+        today_count = int(v_df.loc[v_df["date"] == today_str, "count"].iloc[0])
+        total_count = int(v_df["count"].sum())
+        return today_count, total_count
+    except Exception:
+        return 1, 1
+    
 # 모바일용 만 원 단위 축약 포맷 함수
 def format_mobile_profit(val):
     sign = "+" if val > 0 else ("-" if val < 0 else "")
@@ -233,6 +270,7 @@ def show_journal_dialog(d_str, row_data):
         st.caption("작성된 상세 복기 내용이 없습니다.")
 
 df = load_data()
+today_visitors, total_visitors = track_and_get_visitors()
 
 # URL 쿼리 파라미터로 일지 보기 버튼 클릭 감지
 selected_date = st.query_params.get("view_date", None)
@@ -247,7 +285,19 @@ total_profit = df["profit"].sum() if not df.empty else 0
 current_balance = START_CAPITAL + total_profit
 progress_pct = min(max((total_profit / TARGET_CAPITAL) * 100, 0.0), 100.0)
 remaining_profit = max(TARGET_CAPITAL - total_profit, 0)
-trade_days = df["date"].nunique() if not df.empty else 0
+total_profit = df["profit"].sum() if not df.empty else 0
+current_balance = START_CAPITAL + total_profit
+progress_pct = min(max((total_profit / TARGET_CAPITAL) * 100, 0.0), 100.0)
+remaining_profit = max(TARGET_CAPITAL - total_profit, 0)
+
+# 당일 손익 계산 (오늘 날짜 기준)
+today_str = date.today().strftime("%Y-%m-%d")
+today_df = df[df["date"] == today_str] if not df.empty else pd.DataFrame()
+today_profit = today_df["profit"].sum() if not today_df.empty else 0
+today_color = "#FF6B6B" if today_profit > 0 else ("#60A5FA" if today_profit < 0 else "#F8FAFC")
+today_sign = "+" if today_profit > 0 else ""
+today_sub = f"{today_str} 기준" if not today_df.empty else "금일 기록 전"
+
 win_days = len(df[df["profit"] > 0]) if not df.empty else 0
 loss_days = len(df[df["profit"] < 0]) if not df.empty else 0
 win_rate = (win_days / (win_days + loss_days) * 100) if (win_days + loss_days) > 0 else 0
@@ -255,15 +305,20 @@ win_rate = (win_days / (win_days + loss_days) * 100) if (win_days + loss_days) >
 profit_color = "#FF6B6B" if total_profit > 0 else ("#60A5FA" if total_profit < 0 else "#94A3B8")
 profit_sign = "+" if total_profit > 0 else ""
 
-# 1. 상단 통일 헤더 배너
+# 1. 상단 통일 헤더 배너 (우측 상단 오늘 방문자 수 포함)
 st.markdown(
-    '<div class="hero-box">'
-    '<div>'
-    '<div class="hero-badge">REAL-TIME TRADING LOG</div>'
-    '<h1 class="hero-title">200만 → 2,000만 실전 데이트레이딩 일지</h1>'
-    '<div class="hero-sub">통계와 수급 기반 단기 매매 기록 · 모든 손익과 복기를 투명하게 공개합니다</div>'
-    '</div>'
-    '</div>',
+    f'<div class="hero-box">'
+    f'  <div>'
+    f'    <div class="hero-badge">REAL-TIME TRADING LOG</div>'
+    f'    <h1 class="hero-title">200만 → 2,000만 실전 데이트레이딩 일지</h1>'
+    f'    <div class="hero-sub">통계와 수급 기반 단기 매매 기록 · 모든 손익과 복기를 투명하게 공개합니다</div>'
+    f'  </div>'
+    f'  <div style="background:#0B1120; border:1px solid #1E293B; border-radius:10px; padding:10px 16px; text-align:right; min-width:130px;">'
+    f'    <div style="font-size:11px; color:#94A3B8; font-weight:600;">👀 오늘 방문자</div>'
+    f'    <div style="font-size:20px; font-weight:800; color:#38BDF8; margin-top:2px;">{today_visitors:,}명</div>'
+    f'    <div style="font-size:11px; color:#64748B; margin-top:2px;">누적 {total_visitors:,}명</div>'
+    f'  </div>'
+    f'</div>',
     unsafe_allow_html=True
 )
 
@@ -276,9 +331,9 @@ st.markdown(
     f'    <div class="kpi-delta" style="color:{profit_color};">{profit_sign}{total_profit:,.0f}원 (누적손익)</div>'
     f'  </div>'
     f'  <div class="kpi-card">'
-    f'    <div class="kpi-label">누적 매매 횟수</div>'
-    f'    <div class="kpi-value">{trade_days}회</div>'
-    f'    <div class="kpi-delta" style="color:#94A3B8;">실전 거래일 기준</div>'
+    f'    <div class="kpi-label">당일 손익</div>'
+    f'    <div class="kpi-value" style="color:{today_color};">{today_sign}{today_profit:,.0f}원</div>'
+    f'    <div class="kpi-delta" style="color:#94A3B8;">{today_sub}</div>'
     f'  </div>'
     f'  <div class="kpi-card">'
     f'    <div class="kpi-label">누적 승률 (일 기준)</div>'
@@ -298,7 +353,7 @@ st.markdown(
 st.markdown(
     f'<div class="prog-wrap">'
     f'  <div class="prog-header">'
-    f'    <span>🎯 순수익 2,000만 원 챌린지 진행률</span>'
+    f'    <span>🎯 200만원으로 2,000만원 챌린지 진행률</span>'
     f'    <span style="color:#FBBF24;">{progress_pct:.2f}% 달성 ({total_profit:,.0f}원 / 20,000,000원)</span>'
     f'  </div>'
     f'  <div class="prog-track">'
