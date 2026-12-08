@@ -7,7 +7,7 @@ from google.oauth2.service_account import Credentials
 
 # 페이지 기본 설정
 st.set_page_config(
-    page_title="200만 → 2,000만 실전 매매일지",
+    page_title="무너지지 않고 다시 올라간다",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="collapsed"  # 시청자 접속 시 깔끔한 전체화면 유지
